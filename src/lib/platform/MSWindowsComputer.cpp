@@ -107,9 +107,11 @@ MSWindowsComputer::MSWindowsComputer(bool isPrimary, bool useHooks, IEventQueue 
         m_desks, getEventTarget(), m_events, AppUtil::instance().getKeyboardLayoutList(), enableLangSync
     );
 
-    m_alignMonitorEdges = !m_isPrimary && Settings::value(Settings::Client::AlignMonitorEdges).toBool();
+    m_alignMonitorEdges =
+        Settings::value(m_isPrimary ? Settings::Server::AlignMonitorEdges : Settings::Client::AlignMonitorEdges)
+            .toBool();
     if (m_alignMonitorEdges) {
-      LOG_INFO("client monitor edge alignment is enabled");
+      LOG_INFO("%s monitor edge alignment is enabled", m_isPrimary ? "server" : "client");
     }
 
     updateComputerShape();
@@ -199,6 +201,7 @@ void MSWindowsComputer::enable()
   if (m_isPrimary) {
     // set jump zones
     m_hook.setZone(m_x, m_y, m_w, m_h, getJumpZoneSize());
+    m_hook.setMonitorMapper(m_monitorMapper);
 
     // watch jump zones
     m_hook.setMode(kHOOK_WATCH_JUMP_ZONE);
@@ -249,6 +252,13 @@ void MSWindowsComputer::enter()
     // watch jump zones
     m_hook.setMode(kHOOK_WATCH_JUMP_ZONE);
 
+    if (m_monitorMapper.isActive()) {
+      POINT pos{};
+      if (getThisCursorPos(&pos)) {
+        m_hook.resetCursorTracking(pos.x, pos.y);
+      }
+    }
+
     // all messages prior to now are invalid
     nextMark();
 
@@ -296,7 +306,7 @@ void MSWindowsComputer::leave()
 
   if (m_isPrimary) {
     LOG_VERBOSE("centering cursor on leave: %+d, %+d", m_xCenter, m_yCenter);
-    warpCursor(m_xCenter, m_yCenter);
+    warpCursorReal(m_xCenter, m_yCenter);
 
     // disable special key sequences on win95 family
     enableSpecialKeys(false);
@@ -536,6 +546,19 @@ uint32_t MSWindowsComputer::activeSides()
 
 void MSWindowsComputer::warpCursor(int32_t x, int32_t y)
 {
+  if (m_monitorMapper.isActive()) {
+    const auto pt = m_monitorMapper.virtualToRealForWarp(x, y, getJumpZoneSize());
+    warpCursorReal(pt.x, pt.y);
+    m_hook.resetCursorTracking(pt.x, pt.y);
+    saveMousePosition(x, y);
+    return;
+  }
+
+  warpCursorReal(x, y);
+}
+
+void MSWindowsComputer::warpCursorReal(int32_t x, int32_t y)
+{
   // warp mouse
   warpCursorNoFlush(x, y);
 
@@ -704,6 +727,13 @@ bool MSWindowsComputer::isAnyMouseButtonDown(uint32_t &buttonID) const
 
 void MSWindowsComputer::getCursorCenter(int32_t &x, int32_t &y) const
 {
+  if (m_monitorMapper.isActive()) {
+    const auto pt = m_monitorMapper.realToVirtual(m_xCenter, m_yCenter);
+    x = pt.x;
+    y = pt.y;
+    return;
+  }
+
   x = m_xCenter;
   y = m_yCenter;
 }
@@ -1360,7 +1390,7 @@ bool MSWindowsComputer::onDisplayChange()
     if (m_isPrimary) {
       if (!m_isOnComputer) {
         LOG_VERBOSE("centering cursor on display change: %+d, %+d", m_xCenter, m_yCenter);
-        warpCursor(m_xCenter, m_yCenter);
+        warpCursorReal(m_xCenter, m_yCenter);
       }
 
       // tell hook about resize if on computer
@@ -1505,6 +1535,10 @@ void MSWindowsComputer::updateComputerShape()
     }
   } else {
     m_monitorMapper.clear();
+  }
+
+  if (m_isPrimary) {
+    m_hook.setMonitorMapper(m_monitorMapper);
   }
 
   // tell the desks

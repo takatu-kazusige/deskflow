@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "platform/MSWindowsMonitorMapper.h"
+
 #include <stdint.h>
 
 #define WIN32_LEAN_AND_MEAN
@@ -61,6 +63,10 @@ public:
   uint32_t getSides();
 
   void setZone(int32_t x, int32_t y, int32_t w, int32_t h, int32_t jumpZoneSize);
+
+  void setMonitorMapper(const deskflow::platform::MSWindowsMonitorMapper &mapper);
+
+  void resetCursorTracking(int32_t realX, int32_t realY);
 
   void setMode(EHookMode mode);
 

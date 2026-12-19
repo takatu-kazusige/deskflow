@@ -1032,6 +1032,14 @@ Además, verifique que puede %1 el archivo de configuración del servidor: %2</t
         <translation type="unfinished">No tomar la ventana e&amp;n primer plano (solo Windows)</translation>
     </message>
     <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors on this server computer so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Asigna las coordenadas del cursor entre monitores adyacentes en este equipo servidor para que sus bordes compartidos se alineen sin problemas incluso cuando las resoluciones o posiciones difieren.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions (Windows only)</source>
+        <translation type="unfinished">Alinear bordes entre monitores de diferentes resoluciones (solo Windows)</translation>
+    </message>
+    <message>
         <source>Enable clipboard sharing</source>
         <translation type="unfinished">Habilitar el uso compartido del portapapeles</translation>
     </message>

@@ -6,6 +6,8 @@
 
 #include "platform/MSWindowsMonitorMapper.h"
 
+#include "base/DirectionTypes.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -61,6 +63,34 @@ int64_t squaredDistanceToRect(int32_t x, int32_t y, const MSWindowsMonitorMapper
   const int64_t dx = static_cast<int64_t>(x) - static_cast<int64_t>(cx);
   const int64_t dy = static_cast<int64_t>(y) - static_cast<int64_t>(cy);
   return dx * dx + dy * dy;
+}
+
+MSWindowsMonitorMapper::Point
+mapRealToVirtualInMonitor(const MSWindowsMonitorMapper::MonitorMapping &m, int32_t rx, int32_t ry)
+{
+  const int32_t vx = mapAxis(rx, m.real.left, m.real.width(), m.virt.left, m.virt.width());
+  const int32_t vy = mapAxis(ry, m.real.top, m.real.height(), m.virt.top, m.virt.height());
+  return MSWindowsMonitorMapper::Point{vx, vy};
+}
+
+bool isInsideVirtualJumpZone(
+    const MSWindowsMonitorMapper::Rect &vs, int32_t vx, int32_t vy, uint32_t activeZoneSides, int32_t zoneSize
+)
+{
+  using enum DirectionMask;
+  if ((activeZoneSides & static_cast<uint32_t>(LeftMask)) != 0 && vx < vs.left + zoneSize) {
+    return true;
+  }
+  if ((activeZoneSides & static_cast<uint32_t>(RightMask)) != 0 && vx >= vs.right - zoneSize) {
+    return true;
+  }
+  if ((activeZoneSides & static_cast<uint32_t>(TopMask)) != 0 && vy < vs.top + zoneSize) {
+    return true;
+  }
+  if ((activeZoneSides & static_cast<uint32_t>(BottomMask)) != 0 && vy >= vs.bottom - zoneSize) {
+    return true;
+  }
+  return false;
 }
 
 } // namespace
@@ -353,6 +383,17 @@ bool MSWindowsMonitorMapper::rebuild(const std::vector<Rect> &monitors)
     MonitorMapping m;
     m.real = monitors[i];
     m.virt = Rect{colX[c], rowY[r], colX[c + 1], rowY[r + 1]};
+    for (const auto &e : adj[i]) {
+      if (e.dx == -1 && e.dy == 0) {
+        m.leftNeighbor = static_cast<int32_t>(e.to);
+      } else if (e.dx == 1 && e.dy == 0) {
+        m.rightNeighbor = static_cast<int32_t>(e.to);
+      } else if (e.dx == 0 && e.dy == -1) {
+        m.topNeighbor = static_cast<int32_t>(e.to);
+      } else if (e.dx == 0 && e.dy == 1) {
+        m.bottomNeighbor = static_cast<int32_t>(e.to);
+      }
+    }
     m_mappings.push_back(m);
   }
 
@@ -419,6 +460,236 @@ MSWindowsMonitorMapper::Point MSWindowsMonitorMapper::realToVirtual(int32_t rx, 
   const int32_t vx = mapAxis(rx, target->real.left, target->real.width(), target->virt.left, target->virt.width());
   const int32_t vy = mapAxis(ry, target->real.top, target->real.height(), target->virt.top, target->virt.height());
   return Point{vx, vy};
+}
+
+MSWindowsMonitorMapper::Point MSWindowsMonitorMapper::virtualToRealForWarp(int32_t vx, int32_t vy, int32_t zoneSize)
+    const
+{
+  if (!m_active || m_mappings.empty()) {
+    return Point{vx, vy};
+  }
+
+  const MonitorMapping *target = nullptr;
+  for (const auto &m : m_mappings) {
+    if (m.virt.contains(vx, vy)) {
+      target = &m;
+      break;
+    }
+  }
+  if (target == nullptr) {
+    int64_t bestDist = std::numeric_limits<int64_t>::max();
+    for (const auto &m : m_mappings) {
+      const int64_t d = squaredDistanceToRect(vx, vy, m.virt);
+      if (d < bestDist) {
+        bestDist = d;
+        target = &m;
+      }
+    }
+  }
+
+  int32_t rx = mapAxis(vx, target->virt.left, target->virt.width(), target->real.left, target->real.width());
+  int32_t ry = mapAxis(vy, target->virt.top, target->virt.height(), target->real.top, target->real.height());
+
+  const int32_t z = std::max<int32_t>(1, zoneSize);
+  if (vx >= m_virtualShape.left + z && mapRealToVirtualInMonitor(*target, rx, ry).x < m_virtualShape.left + z) {
+    while (rx + 1 < target->real.right && mapRealToVirtualInMonitor(*target, rx, ry).x < m_virtualShape.left + z) {
+      ++rx;
+    }
+  } else if (vx < m_virtualShape.right - z &&
+             mapRealToVirtualInMonitor(*target, rx, ry).x >= m_virtualShape.right - z) {
+    while (rx - 1 >= target->real.left && mapRealToVirtualInMonitor(*target, rx, ry).x >= m_virtualShape.right - z) {
+      --rx;
+    }
+  }
+
+  if (vy >= m_virtualShape.top + z && mapRealToVirtualInMonitor(*target, rx, ry).y < m_virtualShape.top + z) {
+    while (ry + 1 < target->real.bottom && mapRealToVirtualInMonitor(*target, rx, ry).y < m_virtualShape.top + z) {
+      ++ry;
+    }
+  } else if (vy < m_virtualShape.bottom - z &&
+             mapRealToVirtualInMonitor(*target, rx, ry).y >= m_virtualShape.bottom - z) {
+    while (ry - 1 >= target->real.top && mapRealToVirtualInMonitor(*target, rx, ry).y >= m_virtualShape.bottom - z) {
+      --ry;
+    }
+  }
+
+  return Point{rx, ry};
+}
+
+MSWindowsMonitorMapper::LocalMoveResult MSWindowsMonitorMapper::handleLocalMove(
+    bool hasPrevReal, int32_t prevRealX, int32_t prevRealY, int32_t candRealX, int32_t candRealY,
+    uint32_t activeZoneSides, int32_t zoneSize
+) const
+{
+  LocalMoveResult res;
+  if (!m_active || m_mappings.empty()) {
+    res.realPos = Point{candRealX, candRealY};
+    res.virtualPos = Point{candRealX, candRealY};
+    return res;
+  }
+
+  int32_t prevIdx = -1;
+  if (hasPrevReal) {
+    for (size_t i = 0; i < m_mappings.size(); ++i) {
+      if (m_mappings[i].real.contains(prevRealX, prevRealY)) {
+        prevIdx = static_cast<int32_t>(i);
+        break;
+      }
+    }
+  }
+
+  if (prevIdx < 0) {
+    for (size_t i = 0; i < m_mappings.size(); ++i) {
+      if (m_mappings[i].real.contains(candRealX, candRealY)) {
+        prevIdx = static_cast<int32_t>(i);
+        break;
+      }
+    }
+    if (prevIdx < 0) {
+      int64_t bestDist = std::numeric_limits<int64_t>::max();
+      for (size_t i = 0; i < m_mappings.size(); ++i) {
+        const int64_t d = squaredDistanceToRect(candRealX, candRealY, m_mappings[i].real);
+        if (d < bestDist) {
+          bestDist = d;
+          prevIdx = static_cast<int32_t>(i);
+        }
+      }
+    }
+    const auto &mon = m_mappings[static_cast<size_t>(prevIdx)];
+    const bool bogus = !mon.real.contains(candRealX, candRealY);
+    const int32_t cx = std::clamp(candRealX, mon.real.left, mon.real.right - 1);
+    const int32_t cy = std::clamp(candRealY, mon.real.top, mon.real.bottom - 1);
+    res.realPos = Point{cx, cy};
+    res.virtualPos = mapRealToVirtualInMonitor(mon, cx, cy);
+    res.eat = !bogus && isInsideVirtualJumpZone(m_virtualShape, res.virtualPos.x, res.virtualPos.y, activeZoneSides, zoneSize);
+    return res;
+  }
+
+  const auto &prev = m_mappings[static_cast<size_t>(prevIdx)];
+  if (prev.real.contains(candRealX, candRealY)) {
+    res.realPos = Point{candRealX, candRealY};
+    res.virtualPos = mapRealToVirtualInMonitor(prev, candRealX, candRealY);
+    res.eat = isInsideVirtualJumpZone(m_virtualShape, res.virtualPos.x, res.virtualPos.y, activeZoneSides, zoneSize);
+    return res;
+  }
+
+  // Candidate position left prev.real: determine which edge was crossed first.
+  const int32_t startX = std::clamp(prevRealX, prev.real.left, prev.real.right - 1);
+  const int32_t startY = std::clamp(prevRealY, prev.real.top, prev.real.bottom - 1);
+  const int32_t dx = candRealX - startX;
+  const int32_t dy = candRealY - startY;
+
+  Direction crossedDir = Direction::NoDirection;
+  double bestT = std::numeric_limits<double>::max();
+
+  if (candRealX < prev.real.left && dx < 0) {
+    const double t = static_cast<double>(prev.real.left - startX) / static_cast<double>(dx);
+    if (t < bestT) {
+      bestT = t;
+      crossedDir = Direction::Left;
+    }
+  }
+  if (candRealX >= prev.real.right && dx > 0) {
+    const double t = static_cast<double>((prev.real.right - 1) - startX) / static_cast<double>(dx);
+    if (t < bestT) {
+      bestT = t;
+      crossedDir = Direction::Right;
+    }
+  }
+  if (candRealY < prev.real.top && dy < 0) {
+    const double t = static_cast<double>(prev.real.top - startY) / static_cast<double>(dy);
+    if (t < bestT) {
+      bestT = t;
+      crossedDir = Direction::Top;
+    }
+  }
+  if (candRealY >= prev.real.bottom && dy > 0) {
+    const double t = static_cast<double>((prev.real.bottom - 1) - startY) / static_cast<double>(dy);
+    if (t < bestT) {
+      bestT = t;
+      crossedDir = Direction::Bottom;
+    }
+  }
+
+  const int32_t crossX =
+      std::clamp(static_cast<int32_t>(std::llround(startX + bestT * dx)), prev.real.left, prev.real.right - 1);
+  const int32_t crossY =
+      std::clamp(static_cast<int32_t>(std::llround(startY + bestT * dy)), prev.real.top, prev.real.bottom - 1);
+
+  int32_t nextIdx = -1;
+  switch (crossedDir) {
+  case Direction::Left:
+    nextIdx = prev.leftNeighbor;
+    break;
+  case Direction::Right:
+    nextIdx = prev.rightNeighbor;
+    break;
+  case Direction::Top:
+    nextIdx = prev.topNeighbor;
+    break;
+  case Direction::Bottom:
+    nextIdx = prev.bottomNeighbor;
+    break;
+  default:
+    break;
+  }
+
+  if (nextIdx >= 0) {
+    const auto &next = m_mappings[static_cast<size_t>(nextIdx)];
+    int32_t targetX = candRealX;
+    int32_t targetY = candRealY;
+
+    switch (crossedDir) {
+    case Direction::Left: {
+      const int32_t vyCross = mapAxis(crossY, prev.real.top, prev.real.height(), prev.virt.top, prev.virt.height());
+      const int32_t overshoot = candRealX - prev.real.left; // negative
+      targetX = std::clamp(next.real.right + overshoot, next.real.left, next.real.right - 1);
+      targetY = mapAxis(vyCross, next.virt.top, next.virt.height(), next.real.top, next.real.height());
+      break;
+    }
+    case Direction::Right: {
+      const int32_t vyCross = mapAxis(crossY, prev.real.top, prev.real.height(), prev.virt.top, prev.virt.height());
+      const int32_t overshoot = candRealX - (prev.real.right - 1); // positive
+      targetX = std::clamp(next.real.left + overshoot - 1, next.real.left, next.real.right - 1);
+      targetY = mapAxis(vyCross, next.virt.top, next.virt.height(), next.real.top, next.real.height());
+      break;
+    }
+    case Direction::Top: {
+      const int32_t vxCross = mapAxis(crossX, prev.real.left, prev.real.width(), prev.virt.left, prev.virt.width());
+      const int32_t overshoot = candRealY - prev.real.top; // negative
+      targetX = mapAxis(vxCross, next.virt.left, next.virt.width(), next.real.left, next.real.width());
+      targetY = std::clamp(next.real.bottom + overshoot, next.real.top, next.real.bottom - 1);
+      break;
+    }
+    case Direction::Bottom: {
+      const int32_t vxCross = mapAxis(crossX, prev.real.left, prev.real.width(), prev.virt.left, prev.virt.width());
+      const int32_t overshoot = candRealY - (prev.real.bottom - 1); // positive
+      targetX = mapAxis(vxCross, next.virt.left, next.virt.width(), next.real.left, next.real.width());
+      targetY = std::clamp(next.real.top + overshoot - 1, next.real.top, next.real.bottom - 1);
+      break;
+    }
+    default:
+      break;
+    }
+
+    res.warp = (targetX != candRealX || targetY != candRealY);
+    res.realPos = Point{targetX, targetY};
+    res.virtualPos = mapRealToVirtualInMonitor(next, targetX, targetY);
+    const bool inJumpZone =
+        isInsideVirtualJumpZone(m_virtualShape, res.virtualPos.x, res.virtualPos.y, activeZoneSides, zoneSize);
+    res.eat = res.warp || inJumpZone;
+    return res;
+  }
+
+  // No adjacent monitor across the crossed edge: clamp to prev.real outer edge.
+  const int32_t clampedX = std::clamp(candRealX, prev.real.left, prev.real.right - 1);
+  const int32_t clampedY = std::clamp(candRealY, prev.real.top, prev.real.bottom - 1);
+  res.warp = false;
+  res.realPos = Point{clampedX, clampedY};
+  res.virtualPos = mapRealToVirtualInMonitor(prev, clampedX, clampedY);
+  // Out-of-monitor overshoot is treated as bogus (pass through for smooth OS clamping while reporting edge to Server).
+  res.eat = false;
+  return res;
 }
 
 } // namespace deskflow::platform

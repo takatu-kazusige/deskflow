@@ -64,6 +64,18 @@ public:
   {
     Rect real;
     Rect virt;
+    int32_t leftNeighbor = -1;
+    int32_t rightNeighbor = -1;
+    int32_t topNeighbor = -1;
+    int32_t bottomNeighbor = -1;
+  };
+
+  struct LocalMoveResult
+  {
+    bool warp = false;
+    bool eat = false;
+    Point realPos{};
+    Point virtualPos{};
   };
 
   /**
@@ -123,6 +135,27 @@ public:
    * @brief Converts a real Windows coordinate into the virtual coordinate space.
    */
   Point realToVirtual(int32_t rx, int32_t ry) const;
+
+  /**
+   * @brief Converts a virtual coordinate into real coordinates for primary-computer entry warps.
+   *
+   * Preserves interior separation from active virtual jump zones so returning from a client
+   * computer onto a scaled monitor never rounds onto the outer edge pixel and bounces back.
+   */
+  Point virtualToRealForWarp(int32_t vx, int32_t vy, int32_t zoneSize = 1) const;
+
+  /**
+   * @brief Evaluates a raw local mouse move on the primary computer against monitor boundaries.
+   *
+   * When the candidate position crosses out of the previous monitor across a shared edge,
+   * computes the edge-aligned destination on the adjacent monitor and sets warp=true if the
+   * cursor must be repositioned. Also returns the mapped virtual coordinate and whether the
+   * raw hook event should be eaten.
+   */
+  LocalMoveResult handleLocalMove(
+      bool hasPrevReal, int32_t prevRealX, int32_t prevRealY, int32_t candRealX, int32_t candRealY,
+      uint32_t activeZoneSides, int32_t zoneSize
+  ) const;
 
 private:
   bool m_active = false;

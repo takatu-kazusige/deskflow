@@ -1032,6 +1032,14 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>전면 창 포커스 유지(&amp;F) (Windows 전용)</translation>
     </message>
     <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors on this server computer so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;이 서버 컴퓨터에서 해상도나 모니터 배치가 달라도 인접한 모니터 간에 공유되는 가장자리가 자연스럽게 맞물리도록 커서 좌표를 매핑합니다.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions (Windows only)</source>
+        <translation type="unfinished">해상도가 다른 모니터 간의 가장자리 정렬 (Windows 전용)</translation>
+    </message>
+    <message>
         <source>Enable clipboard sharing</source>
         <translation>클립보드 공유 사용</translation>
     </message>

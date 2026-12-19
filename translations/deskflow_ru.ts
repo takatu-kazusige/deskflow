@@ -1032,6 +1032,14 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>Не захватывать &amp;переднее окно (только для Windows)</translation>
     </message>
     <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors on this server computer so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Сопоставляет координаты курсора между соседними мониторами на этом серверном компьютере, чтобы их общие границы плавно совпадали даже при разных разрешениях или расположении мониторов.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions (Windows only)</source>
+        <translation type="unfinished">Выравнивать границы между мониторами с разным разрешением (только для Windows)</translation>
+    </message>
+    <message>
         <source>Enable clipboard sharing</source>
         <translation>Включить общий буфер обмена</translation>
     </message>

@@ -176,6 +176,9 @@ private: // HACK
   bool onDisplayChange();
   void onClipboardChange();
 
+  // warp cursor to real Windows pixel coordinates and flush queued input
+  void warpCursorReal(int32_t x, int32_t y);
+
   // warp cursor without discarding queued events
   void warpCursorNoFlush(int32_t x, int32_t y);
 

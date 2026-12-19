@@ -1034,6 +1034,14 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>前面ウィンドウのフォーカスを奪わないようにする(&amp;F) (Windows のみ)</translation>
     </message>
     <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors on this server computer so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;このサーバーコンピューター上の解像度や配置が異なる隣接モニター間でも、共有する端が滑らかにつながるようにカーソル座標をマッピングします。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions (Windows only)</source>
+        <translation>解像度の異なるモニター間で境界を揃える (Windows のみ)</translation>
+    </message>
+    <message>
         <source>Enable clipboard sharing</source>
         <translation>クリップボード共有を有効にする</translation>
     </message>

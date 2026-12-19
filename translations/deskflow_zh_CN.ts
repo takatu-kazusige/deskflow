@@ -1034,6 +1034,14 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation>不获取前台窗口焦点 (仅限 Windows)(&amp;F)</translation>
     </message>
     <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors on this server computer so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;在此服务器计算机的相邻显示器之间映射光标坐标，即使分辨率或显示器位置不同，也能让共享边缘无缝对齐。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions (Windows only)</source>
+        <translation type="unfinished">对齐不同分辨率显示器之间的边缘 (仅限 Windows)</translation>
+    </message>
+    <message>
         <source>Enable clipboard sharing</source>
         <translation>启用剪贴板共享</translation>
     </message>

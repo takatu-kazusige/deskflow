@@ -22,4 +22,11 @@ private Q_SLOTS:
   void roundTripExactness();
   void protocolMaxExtentClamping();
   void fallbackOnUnsupportedLayouts();
+  void localMoveInsideMonitorNoWarp();
+  void localMoveCrossesUnmatchedEdgeWarps();
+  void localMoveCrossesOverlappingEdgeRemapsRelativeY();
+  void localMoveIdenticalMonitorsNoWarp();
+  void localMoveOuterJumpZoneOnSmallerMonitor();
+  void warpPreservesInteriorAvoidsBounceBack();
+  void localMoveLShapeCrossingsAndWalls();
 };

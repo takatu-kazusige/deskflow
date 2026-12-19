@@ -41,6 +41,11 @@ static WCHAR g_lastChars[MSWindowsHook::kVirtualKeyCount] = {0};
 static BYTE g_lastNoAltGr[MSWindowsHook::kVirtualKeyCount] = {0};
 static bool g_keyStateValid = false;
 static std::mutex g_keyStateMutex;
+static std::mutex g_mapperMutex;
+static deskflow::platform::MSWindowsMonitorMapper g_monitorMapper;
+static bool g_hasLastRealPos = false;
+static int32_t g_lastRealX = 0;
+static int32_t g_lastRealY = 0;
 static DWORD g_hookThread = 0;
 static bool g_fakeServerInput = false;
 static BOOL g_isPrimary = TRUE;
@@ -108,6 +113,11 @@ int MSWindowsHook::init(DWORD threadID)
   g_yComputer = 0;
   g_wComputer = 0;
   g_hComputer = 0;
+  {
+    std::scoped_lock lock(g_mapperMutex);
+    g_monitorMapper.clear();
+    g_hasLastRealPos = false;
+  }
 
   return 1;
 }
@@ -140,11 +150,30 @@ void MSWindowsHook::setZone(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
   g_hComputer = h;
 }
 
+void MSWindowsHook::setMonitorMapper(const deskflow::platform::MSWindowsMonitorMapper &mapper)
+{
+  std::scoped_lock lock(g_mapperMutex);
+  g_monitorMapper = mapper;
+  g_hasLastRealPos = false;
+}
+
+void MSWindowsHook::resetCursorTracking(int32_t realX, int32_t realY)
+{
+  std::scoped_lock lock(g_mapperMutex);
+  g_hasLastRealPos = true;
+  g_lastRealX = realX;
+  g_lastRealY = realY;
+}
+
 void MSWindowsHook::setMode(EHookMode mode)
 {
   if (mode == g_mode) {
     // no change
     return;
+  }
+  {
+    std::scoped_lock lock(g_mapperMutex);
+    g_hasLastRealPos = false;
   }
   g_mode = mode;
 }
@@ -518,7 +547,7 @@ static LRESULT CALLBACK keyboardLLHook(int code, WPARAM wParam, LPARAM lParam)
 // events very early.  the earlier the better.
 //
 
-static bool mouseHookHandler(WPARAM wParam, int32_t x, int32_t y, int32_t data)
+static bool mouseHookHandler(WPARAM wParam, int32_t x, int32_t y, int32_t data, bool injected)
 {
   switch (wParam) {
   case WM_LBUTTONDOWN:
@@ -570,6 +599,51 @@ static bool mouseHookHandler(WPARAM wParam, int32_t x, int32_t y, int32_t data)
       PostThreadMessage(g_threadID, DESKFLOW_MSG_MOUSE_MOVE, x, y);
       return true;
     } else if (g_mode == kHOOK_WATCH_JUMP_ZONE) {
+      bool mapperHandled = false;
+      deskflow::platform::MSWindowsMonitorMapper::LocalMoveResult mapped;
+      {
+        std::scoped_lock lock(g_mapperMutex);
+        if (g_monitorMapper.isActive()) {
+          mapperHandled = true;
+          bool hasPrev = g_hasLastRealPos && !injected;
+          int32_t prevX = g_lastRealX;
+          int32_t prevY = g_lastRealY;
+          if (hasPrev) {
+            POINT curPos{};
+            if (GetCursorPos(&curPos)) {
+              // If an external app called SetCursorPos to another monitor, sync to its actual position.
+              bool sameMonitor = false;
+              for (const auto &m : g_monitorMapper.mappings()) {
+                if (m.real.contains(prevX, prevY) && m.real.contains(curPos.x, curPos.y)) {
+                  sameMonitor = true;
+                  break;
+                }
+              }
+              if (!sameMonitor) {
+                prevX = curPos.x;
+                prevY = curPos.y;
+              }
+            }
+          }
+          mapped = g_monitorMapper.handleLocalMove(hasPrev, prevX, prevY, x, y, g_zoneSides, g_zoneSize);
+          g_hasLastRealPos = true;
+          g_lastRealX = mapped.realPos.x;
+          g_lastRealY = mapped.realPos.y;
+        }
+      }
+
+      if (mapperHandled) {
+        if (mapped.warp) {
+          SetCursorPos(mapped.realPos.x, mapped.realPos.y);
+          POINT actual{};
+          if (GetCursorPos(&actual) && (actual.x != mapped.realPos.x || actual.y != mapped.realPos.y)) {
+            SetCursorPos(mapped.realPos.x, mapped.realPos.y);
+          }
+        }
+        PostThreadMessage(g_threadID, DESKFLOW_MSG_MOUSE_MOVE, mapped.virtualPos.x, mapped.virtualPos.y);
+        return mapped.eat;
+      }
+
       // low level hooks can report bogus mouse positions that are
       // outside of the computer.  jeez.  naturally we end up getting
       // fake motion in the other direction to get the position back
@@ -639,7 +713,7 @@ static LRESULT CALLBACK mouseLLHook(int code, WPARAM wParam, LPARAM lParam)
     int32_t w = static_cast<int16_t>(HIWORD(info->mouseData));
 
     // handle the message
-    if (mouseHookHandler(wParam, x, y, w)) {
+    if (mouseHookHandler(wParam, x, y, w, injected)) {
       return 1;
     }
   }
@@ -727,6 +801,11 @@ int MSWindowsHook::uninstall()
   std::scoped_lock lock(g_keyStateMutex);
   std::memset(g_keyState, 0, sizeof(g_keyState));
   g_keyStateValid = false;
+
+  {
+    std::scoped_lock mapperLock(g_mapperMutex);
+    g_hasLastRealPos = false;
+  }
 
   return 1;
 }

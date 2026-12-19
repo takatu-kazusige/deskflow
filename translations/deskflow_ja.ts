@@ -177,6 +177,14 @@ p, li { white-space: pre-wrap; }
         <source>Clear Server History</source>
         <translation type="unfinished">サーバー履歴を消去</translation>
     </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;解像度や配置が異なる隣接モニター間でも、共有する端が滑らかにつながるようにカーソル座標をマッピングします。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions</source>
+        <translation>解像度の異なるモニター間で境界を揃える</translation>
+    </message>
 </context>
 <context>
     <name>ComputerSettingsDialog</name>

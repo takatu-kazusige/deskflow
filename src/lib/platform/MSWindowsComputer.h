@@ -10,6 +10,7 @@
 
 #include "deskflow/PlatformComputer.h"
 #include "platform/MSWindowsHook.h"
+#include "platform/MSWindowsMonitorMapper.h"
 #include "platform/MSWindowsPowerManager.h"
 
 #include <map>
@@ -272,6 +273,10 @@ private:
 
   // true if system appears to have multiple monitors
   bool m_multimon = false;
+
+  // edge-aligned virtual coordinate mapping for multi-monitor Windows clients
+  bool m_alignMonitorEdges = false;
+  deskflow::platform::MSWindowsMonitorMapper m_monitorMapper;
 
   // last mouse position
   int32_t m_xCursor = 0;

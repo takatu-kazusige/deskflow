@@ -177,6 +177,14 @@ p, li { white-space: pre-wrap; }
         <source>Clear Server History</source>
         <translation type="unfinished">서버 기록 지우기</translation>
     </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;해상도나 모니터 배치가 달라도 인접한 모니터 간에 공유되는 가장자리가 자연스럽게 맞물리도록 커서 좌표를 매핑합니다.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions</source>
+        <translation type="unfinished">해상도가 다른 모니터 간의 가장자리 정렬</translation>
+    </message>
 </context>
 <context>
     <name>ComputerSettingsDialog</name>

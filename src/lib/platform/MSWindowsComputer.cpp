@@ -107,6 +107,11 @@ MSWindowsComputer::MSWindowsComputer(bool isPrimary, bool useHooks, IEventQueue 
         m_desks, getEventTarget(), m_events, AppUtil::instance().getKeyboardLayoutList(), enableLangSync
     );
 
+    m_alignMonitorEdges = !m_isPrimary && Settings::value(Settings::Client::AlignMonitorEdges).toBool();
+    if (m_alignMonitorEdges) {
+      LOG_INFO("client monitor edge alignment is enabled");
+    }
+
     updateComputerShape();
     m_class = createWindowClass();
     m_window = createWindow(m_class, kAppNameW);
@@ -429,6 +434,15 @@ void MSWindowsComputer::getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h)
 {
   assert(m_class != 0);
 
+  if (m_monitorMapper.isActive()) {
+    const auto vs = m_monitorMapper.virtualShape();
+    x = vs.left;
+    y = vs.top;
+    w = vs.width();
+    h = vs.height();
+    return;
+  }
+
   x = m_x;
   y = m_y;
   w = m_w;
@@ -438,6 +452,11 @@ void MSWindowsComputer::getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h)
 void MSWindowsComputer::getCursorPos(int32_t &x, int32_t &y) const
 {
   m_desks->getCursorPos(x, y);
+  if (m_monitorMapper.isActive()) {
+    const auto pt = m_monitorMapper.realToVirtual(x, y);
+    x = pt.x;
+    y = pt.y;
+  }
 }
 
 /*
@@ -700,6 +719,11 @@ void MSWindowsComputer::fakeMouseButton(ButtonID id, bool press)
 
 void MSWindowsComputer::fakeMouseMove(int32_t x, int32_t y)
 {
+  if (m_monitorMapper.isActive()) {
+    const auto pt = m_monitorMapper.virtualToReal(x, y);
+    m_desks->fakeMouseMove(pt.x, pt.y);
+    return;
+  }
   m_desks->fakeMouseMove(x, y);
 }
 
@@ -1317,12 +1341,22 @@ bool MSWindowsComputer::onDisplayChange()
 {
   // computer resolution may have changed.  save old shape.
   int32_t xOld = m_x, yOld = m_y, wOld = m_w, hOld = m_h;
+  const bool mappedOld = m_monitorMapper.isActive();
+  const auto virtualOld = m_monitorMapper.virtualShape();
+  const auto mappingsOld = m_monitorMapper.mappings();
 
   // update shape
   updateComputerShape();
 
-  // do nothing if resolution hasn't changed
-  if (xOld != m_x || yOld != m_y || wOld != m_w || hOld != m_h) {
+  const bool mappingsChanged =
+      (mappedOld != m_monitorMapper.isActive()) || (virtualOld != m_monitorMapper.virtualShape()) ||
+      (mappingsOld.size() != m_monitorMapper.mappings().size()) ||
+      !std::equal(mappingsOld.begin(), mappingsOld.end(), m_monitorMapper.mappings().begin(), [](const auto &a, const auto &b) {
+        return a.real == b.real && a.virt == b.virt;
+      });
+
+  // do nothing if resolution and monitor layout haven't changed
+  if (xOld != m_x || yOld != m_y || wOld != m_w || hOld != m_h || mappingsChanged) {
     if (m_isPrimary) {
       if (!m_isOnComputer) {
         LOG_VERBOSE("centering cursor on display change: %+d, %+d", m_xCenter, m_yCenter);
@@ -1440,6 +1474,38 @@ void MSWindowsComputer::updateComputerShape()
 
   // check for multiple monitors
   m_multimon = (m_w != GetSystemMetrics(SM_CXSCREEN) || m_h != GetSystemMetrics(SM_CYSCREEN));
+
+  if (m_alignMonitorEdges) {
+    std::vector<deskflow::platform::MSWindowsMonitorMapper::Rect> monitors;
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR hMonitor, HDC, LPRECT, LPARAM data) -> BOOL {
+          MONITORINFO mi{};
+          mi.cbSize = sizeof(mi);
+          if (GetMonitorInfo(hMonitor, &mi)) {
+            auto *list = reinterpret_cast<std::vector<deskflow::platform::MSWindowsMonitorMapper::Rect> *>(data);
+            list->push_back({mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom});
+          }
+          return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&monitors)
+    );
+
+    if (m_monitorMapper.rebuild(monitors)) {
+      const auto vs = m_monitorMapper.virtualShape();
+      LOG_DEBUG(
+          "monitor edge alignment active: %zu monitors -> virtual shape %d,%d %dx%d", monitors.size(), vs.left, vs.top,
+          vs.width(), vs.height()
+      );
+    } else if (monitors.size() >= 2) {
+      LOG_DEBUG(
+          "monitor edge alignment inactive for current layout (%zu monitors), falling back to raw virtual screen",
+          monitors.size()
+      );
+    }
+  } else {
+    m_monitorMapper.clear();
+  }
 
   // tell the desks
   m_desks->setShape(m_x, m_y, m_w, m_h, m_xCenter, m_yCenter, m_multimon);

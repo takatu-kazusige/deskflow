@@ -177,6 +177,14 @@ p, li { white-space: pre-wrap; }
         <source>Clear Server History</source>
         <translation>Borrar historial de servidores</translation>
     </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Map cursor coordinates across adjacent monitors so their shared edges align seamlessly even when resolutions or monitor positions differ.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished">&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Asigna las coordenadas del cursor entre monitores adyacentes para que sus bordes compartidos se alineen sin problemas incluso cuando las resoluciones o posiciones difieren.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Align edges between monitors of different resolutions</source>
+        <translation type="unfinished">Alinear bordes entre monitores de diferentes resoluciones</translation>
+    </message>
 </context>
 <context>
     <name>ComputerSettingsDialog</name>
